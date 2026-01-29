@@ -1,0 +1,2835 @@
+<template>
+  <div class="app-container" :class="{ 'dark-mode': isDarkMode }">
+    <!-- 顶部导航栏 -->
+    <header class="header">
+      <div class="header-content">
+        <!-- 左侧文字 -->
+        <div class="header-left">
+          <div class="header-motto">
+            <div class="main-motto">接受失败才是真正的成长</div>
+            <div class="sub-motto">时间飞逝，忘梦即成</div>
+          </div>
+        </div>
+        
+        <!-- 右侧主题切换和广告次数 -->
+        <div class="header-right">
+          <div class="ad-count-display" v-if="currentPage === 'home'">
+            <div class="ad-count-item">
+              <span class="ad-count-icon">🎯</span>
+              <span class="ad-count-text">激励: {{ todayRewardedAdCount }}/60</span>
+            </div>
+            <div class="ad-count-item">
+              <span class="ad-count-icon">📱</span>
+              <span class="ad-count-text">插屏: {{ todayInterstitialAdCount }}/60</span>
+            </div>
+          </div>
+          <button class="theme-toggle" @click="toggleTheme">
+            {{ isDarkMode ? '🌞 浅色' : '🌙 深色' }}
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- 主内容区域 -->
+    <main class="main-content">
+      <!-- 首页 - 答题界面 -->
+      <div v-if="currentPage === 'home'" class="home-page">
+        <!-- 答题进度 -->
+        <div class="quiz-progress">
+          <div class="progress-info">
+            <span class="progress-text">答题进度: {{ currentQuestion + 1 }} / {{ questions.length }}</span>
+            <span class="correct-count">正确: {{ correctAnswersCount }}</span>
+          </div>
+          <div class="progress-bar">
+            <div 
+              class="progress-fill" 
+              :style="{ width: ((currentQuestion + 1) / questions.length) * 100 + '%' }"
+            ></div>
+          </div>
+        </div>
+
+        <!-- 题目显示区域 -->
+        <div class="question-container">
+          <div class="question-header">
+            <span class="difficulty-tag" :class="getDifficultyClass(currentQuestionData.difficulty)">
+              {{ currentQuestionData.difficulty }}
+            </span>
+            <span class="category-tag">{{ currentQuestionData.category }}</span>
+          </div>
+          
+          <div class="question-content">
+            <h2 class="question-title">{{ currentQuestion + 1 }}. {{ currentQuestionData.question }}</h2>
+          </div>
+          
+          <!-- 选项区域 - 两行两列布局 -->
+          <div class="options-container-grid">
+            <div class="options-row">
+              <div 
+                class="option-item"
+                :class="{
+                  'selected': selectedOption === 0,
+                  'correct': showAnswer && 0 === currentQuestionData.correctAnswer,
+                  'wrong': showAnswer && selectedOption === 0 && 0 !== currentQuestionData.correctAnswer
+                }"
+                @click="selectOption(0)"
+              >
+                <div class="option-letter">A</div>
+                <div class="option-text">{{ currentQuestionData.options[0] }}</div>
+                <div v-if="showAnswer && 0 === currentQuestionData.correctAnswer" class="correct-mark">✓</div>
+              </div>
+              
+              <div 
+                class="option-item"
+                :class="{
+                  'selected': selectedOption === 1,
+                  'correct': showAnswer && 1 === currentQuestionData.correctAnswer,
+                  'wrong': showAnswer && selectedOption === 1 && 1 !== currentQuestionData.correctAnswer
+                }"
+                @click="selectOption(1)"
+              >
+                <div class="option-letter">B</div>
+                <div class="option-text">{{ currentQuestionData.options[1] }}</div>
+                <div v-if="showAnswer && 1 === currentQuestionData.correctAnswer" class="correct-mark">✓</div>
+              </div>
+            </div>
+            
+            <div class="options-row">
+              <div 
+                class="option-item"
+                :class="{
+                  'selected': selectedOption === 2,
+                  'correct': showAnswer && 2 === currentQuestionData.correctAnswer,
+                  'wrong': showAnswer && selectedOption === 2 && 2 !== currentQuestionData.correctAnswer
+                }"
+                @click="selectOption(2)"
+              >
+                <div class="option-letter">C</div>
+                <div class="option-text">{{ currentQuestionData.options[2] }}</div>
+                <div v-if="showAnswer && 2 === currentQuestionData.correctAnswer" class="correct-mark">✓</div>
+              </div>
+              
+              <div 
+                class="option-item"
+                :class="{
+                  'selected': selectedOption === 3,
+                  'correct': showAnswer && 3 === currentQuestionData.correctAnswer,
+                  'wrong': showAnswer && selectedOption === 3 && 3 !== currentQuestionData.correctAnswer
+                }"
+                @click="selectOption(3)"
+              >
+                <div class="option-letter">D</div>
+                <div class="option-text">{{ currentQuestionData.options[3] }}</div>
+                <div v-if="showAnswer && 3 === currentQuestionData.correctAnswer" class="correct-mark">✓</div>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 答案反馈 -->
+          <div v-if="showAnswer" class="answer-feedback">
+            <div class="feedback-content">
+              <div class="feedback-icon" :class="{ correct: isAnswerCorrect, wrong: !isAnswerCorrect }">
+                {{ isAnswerCorrect ? '✅' : '❌' }}
+              </div>
+              <div class="feedback-text">
+                <h3>{{ isAnswerCorrect ? '回答正确！' : '回答错误' }}</h3>
+                <p class="explanation">{{ currentQuestionData.explanation }}</p>
+              </div>
+            </div>
+          </div>
+          
+          <!-- 操作按钮 -->
+          <div class="action-buttons-grid">
+            <!-- 提交答案和重新开始按钮 -->
+            <div class="button-row-grid">
+              <button 
+                v-if="!showAnswer" 
+                class="btn submit-btn" 
+                :disabled="selectedOption === null"
+                @click="submitAnswer"
+              >
+                提交答案
+              </button>
+              
+              <button 
+                class="btn reset-btn"
+                @click="resetQuiz"
+              >
+                重新开始
+              </button>
+            </div>
+            
+            <!-- 下一题按钮 -->
+            <div class="button-row-grid">
+              <button 
+                v-if="showAnswer" 
+                class="btn next-btn full-width"
+                @click="nextQuestion"
+              >
+                {{ currentQuestion < questions.length - 1 ? '下一题' : '查看结果' }}
+              </button>
+            </div>
+            
+            <!-- 广告按钮 -->
+            <div class="button-row-grid">
+              <button 
+                class="btn ad-left" 
+                @click="showRewardedVideo"
+                :disabled="isRewardedAdCooldown || todayRewardedAdCount >= 60"
+              >
+                {{ isRewardedAdCooldown ? `冷却中(${rewardedAdCooldown}s)` : '激励' }}
+              </button>
+              
+              <button 
+                class="btn ad-right" 
+                @click="showInterstitialAd"
+                :disabled="isInterstitialAdCooldown || todayInterstitialAdCount >= 60"
+              >
+                {{ isInterstitialAdCooldown ? `冷却中(${interstitialAdCooldown}s)` : '插屏' }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 我的页面 - 金币系统 -->
+      <div v-if="currentPage === 'profile'" class="profile-page">
+        <div class="profile-header">
+          <h2>我的钱包</h2>
+          <p class="profile-subtitle">每日看广告赚金币，兑换现金</p>
+        </div>
+        
+        <!-- 金币显示区域 -->
+        <div class="gold-box">
+          <!-- 设备ID显示 -->
+          <div class="device-id-box">
+            <div class="device-id-header">
+              <span class="device-icon">📱</span>
+              <span>设备唯一ID</span>
+            </div>
+            <div class="device-id-content">
+              <div class="device-id">{{ deviceId }}</div>
+              <div class="device-id-tip">此ID与您的设备绑定，永久不变</div>
+            </div>
+          </div>
+          
+          <div class="gold-display">
+            <div class="gold-icon">💰</div>
+            <div class="gold-info">
+              <div class="gold-amount">当前金币：{{ userGold }}</div>
+              <div class="convert-tip">10000金币 = 1元</div>
+            </div>
+          </div>
+          
+          <!-- 设备连接状态 -->
+          <div class="device-status">
+            <div class="status-header">
+              <span class="status-icon">📱</span>
+              <span>设备连接状态</span>
+            </div>
+            <div class="status-info">
+              <div>当前IP: {{ currentIP }}</div>
+              <div>已连接设备: {{ connectedDevices.length }}/2</div>
+              <div class="status-tip" v-if="isSimulator">检测到模拟器，部分功能受限</div>
+              <div class="status-tip" v-if="isDeveloperOptions">请关闭开发者选项</div>
+              <div class="status-tip" v-if="isUsbDebugging">请关闭USB调试</div>
+              <div class="status-tip" v-if="isBluetoothEnabled">请关闭蓝牙</div>
+            </div>
+          </div>
+          
+          <!-- 看广告赚金币按钮 -->
+          <div class="gold-actions">
+            <button 
+              class="btn gold-btn" 
+              @click="watchAdGetGold"
+              :disabled="isRewardedAdCooldown || todayRewardedAdCount >= 60"
+            >
+              {{ isRewardedAdCooldown ? `冷却中(${rewardedAdCooldown}s)` : '看广告赚100金币' }}
+            </button>
+            <button 
+              class="btn withdraw-btn" 
+              :disabled="userGold < 100000"
+              @click="withdrawCash"
+            >
+              提现（满10万金币可提）
+            </button>
+          </div>
+          
+          <!-- 广告次数统计 -->
+          <div class="ad-stats">
+            <div class="ad-stat-item">
+              <span class="ad-stat-label">今日激励广告:</span>
+              <span class="ad-stat-value">{{ todayRewardedAdCount }}/60</span>
+            </div>
+            <div class="ad-stat-item">
+              <span class="ad-stat-label">今日插屏广告:</span>
+              <span class="ad-stat-value">{{ todayInterstitialAdCount }}/60</span>
+            </div>
+          </div>
+          
+          <!-- 开发者入口 -->
+          <div class="developer-section">
+            <button class="btn developer-btn" @click="openDeveloperModal">
+              开发者入口
+            </button>
+          </div>
+          
+          <!-- 提现说明 -->
+          <div class="withdraw-notice">
+            <h3>提现规则</h3>
+            <ul>
+              <li>满100,000金币可提现10元</li>
+              <li>每日最多可提现3次</li>
+              <li>提现申请后24小时内到账</li>
+              <li>提现到支付宝</li>
+              <li>同一IP最多连接2台设备</li>
+              <li>禁止使用模拟器</li>
+              <li>请关闭开发者选项、USB调试、蓝牙</li>
+              <li>每日广告上限60次，次日0点重置</li>
+              <li>激励广告和插屏广告独立计算次数</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 页面切换按钮放在底部 -->
+    <div class="bottom-tabs">
+      <button 
+        class="bottom-tab-button" 
+        :class="{ active: currentPage === 'home' }"
+        @click="switchPage('home')"
+      >
+        首页答题
+      </button>
+      <button 
+        class="bottom-tab-button" 
+        :class="{ active: currentPage === 'profile' }"
+        @click="switchPage('profile')"
+      >
+        我的
+      </button>
+    </div>
+
+    <!-- 开发者密码输入弹窗 -->
+    <div v-if="showDeveloperModal" class="developer-modal">
+      <div class="modal-content">
+        <h2 class="modal-title">开发者登录</h2>
+        <div class="password-input">
+          <input 
+            type="password" 
+            v-model="developerPassword"
+            placeholder="请输入开发者密码"
+            class="password-field"
+            @keyup.enter="checkDeveloperPassword"
+          />
+        </div>
+        <div class="modal-actions">
+          <button class="btn modal-btn cancel" @click="closeDeveloperModal">取消</button>
+          <button class="btn modal-btn confirm" @click="checkDeveloperPassword">确认</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 开发者提现管理界面 -->
+    <div v-if="showDeveloperPanel" class="developer-panel">
+      <div class="panel-header">
+        <h2>开发者提现管理</h2>
+        <button class="btn close-btn" @click="closeDeveloperPanel">关闭</button>
+      </div>
+      
+      <div class="panel-content">
+        <!-- 用户提现申请列表 -->
+        <div class="withdraw-list">
+          <h3>待处理提现申请</h3>
+          <div class="list-container">
+            <div v-for="(application, index) in withdrawApplications" :key="index" class="withdraw-item">
+              <div class="application-info">
+                <div class="user-id">用户ID: {{ application.userId }}</div>
+                <div class="device-id">设备ID: {{ application.deviceId }}</div>
+                <div class="amount">提现金额: {{ application.amount }}元</div>
+                <div class="alipay-account">支付宝: {{ application.alipayAccount }}</div>
+                <div class="apply-time">申请时间: {{ application.applyTime }}</div>
+                <div class="status" :class="application.status">
+                  状态: {{ 
+                    application.status === 'pending' ? '待处理' : 
+                    application.status === 'processing' ? '处理中' : 
+                    application.status === 'completed' ? '已完成' : '已拒绝'
+                  }}
+                </div>
+              </div>
+              <div class="application-actions" v-if="application.status === 'pending'">
+                <button class="btn action-btn approve" @click="approveWithdraw(application.id)">批准提现</button>
+                <button class="btn action-btn reject" @click="rejectWithdraw(application.id)">拒绝提现</button>
+                <button class="btn action-btn complete" @click="completeWithdraw(application.id)">标记完成</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 统计数据 -->
+        <div class="stats-section">
+          <h3>统计数据</h3>
+          <div class="stats-grid">
+            <div class="stat-item">
+              <div class="stat-label">总用户数</div>
+              <div class="stat-value">{{ totalUsers }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">今日激励广告</div>
+              <div class="stat-value">{{ totalRewardedAdToday }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">今日插屏广告</div>
+              <div class="stat-value">{{ totalInterstitialAdToday }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">总提现申请</div>
+              <div class="stat-value">{{ totalWithdrawApplications }}</div>
+            </div>
+            <div class="stat-item">
+              <div class="stat-label">已提现金额</div>
+              <div class="stat-value">{{ totalWithdrawnAmount }}元</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 用户列表 -->
+        <div class="user-list">
+          <h3>用户列表</h3>
+          <div class="list-container">
+            <div v-for="(user, index) in userList" :key="index" class="user-item">
+              <div class="user-info">
+                <div class="user-id">ID: {{ user.id }}</div>
+                <div class="device-id">设备: {{ user.deviceId }}</div>
+                <div class="user-gold">金币: {{ user.gold }}</div>
+                <div class="user-ad-count">激励广告: {{ user.todayRewardedAdCount }}/60</div>
+                <div class="user-ad-count">插屏广告: {{ user.todayInterstitialAdCount }}/60</div>
+                <div class="user-withdraw">已提现: {{ user.totalWithdrawn }}元</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 欢迎弹窗 -->
+    <div v-if="showWelcomeModal" class="welcome-modal">
+      <div class="modal-content">
+        <h2 class="modal-title">欢迎使用梦想成真系统</h2>
+        <p class="modal-text">换一种方式，活更好未来</p>
+        <p class="modal-text">时间飞逝，忘梦即成 · 珍惜当下，不负韶华</p>
+        <p class="modal-text">命渔梦APP全部以小阿渔工作室独立创建（包合伙人）</p>
+        <p class="modal-text">望各位正常使用不要触及APP原则</p>
+        <p class="modal-timer">弹窗将在 {{ modalCountdown }} 秒后关闭</p>
+      </div>
+    </div>
+    
+    <!-- 广告倒计时提示 -->
+    <div v-if="showAdCooldownToast" class="ad-cooldown-toast">
+      {{ adCooldownMessage }}
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  name: 'DreamSystem',
+  data() {
+    // 生成设备唯一ID
+    const generateDeviceId = () => {
+      const storedId = uni.getStorageSync('deviceId');
+      if (storedId) {
+        return storedId;
+      }
+      // 生成唯一ID: 时间戳 + 随机字符串
+      const timestamp = Date.now().toString(36);
+      const randomStr = Math.random().toString(36).substr(2, 6).toUpperCase();
+      const deviceId = `DEV-${timestamp}-${randomStr}`;
+      uni.setStorageSync('deviceId', deviceId);
+      return deviceId;
+    };
+
+    // 生成模拟IP
+    const generateRandomIP = () => {
+      return `192.168.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`;
+    };
+
+    return {
+      // APP ID
+      appId: '__UNI__CABC8B0',
+      
+      currentPage: 'home',
+      isDarkMode: false,
+      currentTime: '',
+      currentDate: '',
+      currentQuestion: 0,
+      selectedOption: null,
+      showAnswer: false,
+      isAnswerCorrect: false,
+      isBookmarked: false,
+      totalTime: 0,
+      timer: null,
+      
+      // 弹窗相关
+      showWelcomeModal: true,
+      modalCountdown: 5,
+      modalTimer: null,
+      
+      // 设备数据
+      deviceId: generateDeviceId(),
+      currentIP: generateRandomIP(),
+      connectedDevices: [
+        { id: 'DEV-' + Math.random().toString(36).substr(2, 6).toUpperCase(), type: 'mobile', connectedAt: new Date() }
+      ],
+      isSimulator: false,
+      isDeveloperOptions: false,
+      isUsbDebugging: false,
+      isBluetoothEnabled: false,
+      
+      // 金币系统
+      userGold: 0,
+      currentRewardType: null,
+      
+      // 广告倒计时 - 分开处理
+      isRewardedAdCooldown: false,
+      rewardedAdCooldown: 0,
+      rewardedAdCooldownTimer: null,
+      
+      isInterstitialAdCooldown: false,
+      interstitialAdCooldown: 0,
+      interstitialAdCooldownTimer: null,
+      
+      showAdCooldownToast: false,
+      adCooldownMessage: '',
+      
+      // 广告次数限制 - 分开处理
+      todayRewardedAdCount: 0,
+      todayInterstitialAdCount: 0,
+      lastRewardedAdDate: '',
+      lastInterstitialAdDate: '',
+      
+      // 开发者相关
+      showDeveloperModal: false,
+      showDeveloperPanel: false,
+      developerPassword: '',
+      developerPasswordCorrect: 'xay123',
+      
+      // 开发者数据
+      withdrawApplications: [],
+      userList: [],
+      totalUsers: 0,
+      totalRewardedAdToday: 0,
+      totalInterstitialAdToday: 0,
+      totalWithdrawApplications: 0,
+      totalWithdrawnAmount: 0,
+      
+      // 新增广告实例变量
+      flowAd: null, // 信息流广告实例
+      drawAd: null, // draw视频广告实例
+      
+      // 题目数据
+      questions: [
+        {
+          id: 1,
+          question: "《诗经》是我国第一部诗歌总集，共收录了多少篇诗歌？",
+          options: ["300篇", "305篇", "311篇", "315篇"],
+          correctAnswer: 1,
+          explanation: "《诗经》共收录了305篇诗歌，包括风、雅、颂三部分。",
+          difficulty: "小学",
+          category: "古典文学"
+        },
+        {
+          id: 2,
+          question: "下列哪部作品不是鲁迅先生的代表作？",
+          options: ["《呐喊》", "《彷徨》", "《子夜》", "《朝花夕拾》"],
+          correctAnswer: 2,
+          explanation: "《子夜》是茅盾的作品，不是鲁迅的。",
+          difficulty: "中学",
+          category: "现代文学"
+        },
+        {
+          id: 3,
+          question: "唐代诗人中，被称为'诗仙'的是哪位诗人？",
+          options: ["杜甫", "李白", "白居易", "王维"],
+          correctAnswer: 1,
+          explanation: "李白因其诗歌豪放飘逸、想象丰富，被后人尊称为'诗仙'。",
+          difficulty: "小学",
+          category: "诗词鉴赏"
+        },
+        {
+          id: 4,
+          question: "成语'刻舟求剑'出自哪部古代典籍？",
+          options: ["《庄子》", "《韩非子》", "《吕氏春秋》", "《列子》"],
+          correctAnswer: 2,
+          explanation: "'刻舟求剑'出自《吕氏春秋·察今》，比喻不懂事物已发展变化而仍静止地看问题。",
+          difficulty: "中学",
+          category: "成语典故"
+        },
+        {
+          id: 5,
+          question: "下列哪项不属于中国古代四大发明？",
+          options: ["造纸术", "指南针", "印刷术", "瓷器"],
+          correctAnswer: 3,
+          explanation: "中国古代四大发明是指造纸术、指南针、火药和印刷术。",
+          difficulty: "小学",
+          category: "历史文化"
+        }
+      ],
+      
+      // 用户答题记录
+      userAnswers: [],
+      
+      // 广告相关
+      interstitialAd: null,
+      rewardedAd: null
+    };
+  },
+  
+  computed: {
+    currentQuestionData() {
+      return this.questions[this.currentQuestion];
+    },
+    
+    // 计算答题正确率
+    accuracy() {
+      const totalAnswered = this.userAnswers.filter(answer => answer && answer.userAnswer !== undefined).length;
+      if (totalAnswered === 0) return 0;
+      const correctCount = this.userAnswers.filter(answer => answer && answer.userAnswer === answer.correctAnswer).length;
+      return (correctCount / totalAnswered) * 100;
+    },
+    
+    // 根据正确率返回颜色
+    accuracyColor() {
+      if (this.accuracy >= 80) return '#4CAF50';
+      if (this.accuracy >= 60) return '#FF9800';
+      return '#F44336';
+    },
+    
+    // 答对题目数
+    correctAnswersCount() {
+      return this.userAnswers.filter(answer => answer && answer.userAnswer === answer.correctAnswer).length;
+    }
+  },
+  
+  mounted() {
+    // 初始化时间显示
+    this.updateTime();
+    setInterval(this.updateTime, 1000);
+    
+    // 初始化答题计时器
+    this.timer = setInterval(() => {
+      this.totalTime += 1;
+    }, 1000);
+    
+    // 初始化用户答题记录
+    this.questions.forEach((question, index) => {
+      this.userAnswers[index] = {
+        id: question.id,
+        userAnswer: undefined,
+        correctAnswer: question.correctAnswer,
+        isBookmarked: false
+      };
+    });
+    
+    // 尝试从本地存储恢复数据
+    this.loadFromLocalStorage();
+    
+    // 初始化弹窗倒计时
+    this.startModalCountdown();
+    
+    // 初始化广告
+    this.initAds();
+    
+    // 初始化金币
+    this.userGold = uni.getStorageSync('userGold') || 0;
+    
+    // 检查设备状态
+    this.checkDeviceStatus();
+    
+    // 加载广告冷却状态和次数
+    this.loadAdCooldown();
+    this.loadAdCount();
+    
+    // 初始化开发者数据（模拟数据）
+    this.initDeveloperData();
+  },
+  
+  beforeUnmount() {
+    // 清除计时器
+    if (this.timer) {
+      clearInterval(this.timer);
+    }
+    
+    if (this.modalTimer) {
+      clearInterval(this.modalTimer);
+    }
+    
+    if (this.rewardedAdCooldownTimer) {
+      clearInterval(this.rewardedAdCooldownTimer);
+    }
+    
+    if (this.interstitialAdCooldownTimer) {
+      clearInterval(this.interstitialAdCooldownTimer);
+    }
+    
+    // 销毁广告实例
+    if (this.interstitialAd) {
+      this.interstitialAd.destroy();
+    }
+    if (this.rewardedAd) {
+      this.rewardedAd.destroy();
+    }
+    
+    // 销毁新增广告实例
+    if (this.flowAd) {
+      this.flowAd.destroy();
+    }
+    if (this.drawAd) {
+      this.drawAd.destroy();
+    }
+  },
+  
+  methods: {
+    // 初始化开发者数据
+    initDeveloperData() {
+      // 模拟提现申请数据
+      this.withdrawApplications = [
+        {
+          id: 1,
+          userId: 'USER001',
+          deviceId: 'DEV-A1B2C3',
+          amount: 10,
+          alipayAccount: 'example1@alipay.com',
+          applyTime: '2024-01-15 14:30:22',
+          status: 'pending'
+        },
+        {
+          id: 2,
+          userId: 'USER002',
+          deviceId: 'DEV-D4E5F6',
+          amount: 20,
+          alipayAccount: 'example2@alipay.com',
+          applyTime: '2024-01-15 10:15:33',
+          status: 'processing'
+        },
+        {
+          id: 3,
+          userId: 'USER003',
+          deviceId: 'DEV-G7H8I9',
+          amount: 10,
+          alipayAccount: 'example3@alipay.com',
+          applyTime: '2024-01-14 16:45:12',
+          status: 'completed'
+        }
+      ];
+      
+      // 模拟用户数据
+      this.userList = [
+        {
+          id: 'USER001',
+          deviceId: 'DEV-A1B2C3',
+          gold: 125000,
+          todayRewardedAdCount: 45,
+          todayInterstitialAdCount: 30,
+          totalWithdrawn: 20
+        },
+        {
+          id: 'USER002',
+          deviceId: 'DEV-D4E5F6',
+          gold: 85000,
+          todayRewardedAdCount: 32,
+          todayInterstitialAdCount: 25,
+          totalWithdrawn: 10
+        },
+        {
+          id: 'USER003',
+          deviceId: 'DEV-G7H8I9',
+          gold: 50000,
+          todayRewardedAdCount: 28,
+          todayInterstitialAdCount: 20,
+          totalWithdrawn: 30
+        },
+        {
+          id: 'USER004',
+          deviceId: this.deviceId,
+          gold: this.userGold,
+          todayRewardedAdCount: this.todayRewardedAdCount,
+          todayInterstitialAdCount: this.todayInterstitialAdCount,
+          totalWithdrawn: 0
+        }
+      ];
+      
+      // 计算统计数据
+      this.totalUsers = this.userList.length;
+      this.totalRewardedAdToday = this.userList.reduce((sum, user) => sum + user.todayRewardedAdCount, 0);
+      this.totalInterstitialAdToday = this.userList.reduce((sum, user) => sum + user.todayInterstitialAdCount, 0);
+      this.totalWithdrawApplications = this.withdrawApplications.length;
+      this.totalWithdrawnAmount = this.userList.reduce((sum, user) => sum + user.totalWithdrawn, 0);
+    },
+    
+    // 打开开发者弹窗
+    openDeveloperModal() {
+      this.showDeveloperModal = true;
+      this.developerPassword = '';
+    },
+    
+    // 关闭开发者弹窗
+    closeDeveloperModal() {
+      this.showDeveloperModal = false;
+      this.developerPassword = '';
+    },
+    
+    // 检查开发者密码
+    checkDeveloperPassword() {
+      if (this.developerPassword === this.developerPasswordCorrect) {
+        this.showDeveloperModal = false;
+        this.showDeveloperPanel = true;
+        uni.showToast({
+          title: '开发者模式已开启',
+          icon: 'success'
+        });
+      } else {
+        uni.showToast({
+          title: '密码错误',
+          icon: 'error'
+        });
+      }
+    },
+    
+    // 关闭开发者面板
+    closeDeveloperPanel() {
+      this.showDeveloperPanel = false;
+    },
+    
+    // 批准提现申请
+    approveWithdraw(id) {
+      const application = this.withdrawApplications.find(app => app.id === id);
+      if (application) {
+        application.status = 'processing';
+        uni.showToast({
+          title: '提现申请已批准',
+          icon: 'success'
+        });
+      }
+    },
+    
+    // 拒绝提现申请
+    rejectWithdraw(id) {
+      const application = this.withdrawApplications.find(app => app.id === id);
+      if (application) {
+        application.status = 'rejected';
+        uni.showToast({
+          title: '提现申请已拒绝',
+          icon: 'success'
+        });
+      }
+    },
+    
+    // 标记提现完成
+    completeWithdraw(id) {
+      const application = this.withdrawApplications.find(app => app.id === id);
+      if (application) {
+        application.status = 'completed';
+        uni.showToast({
+          title: '提现已完成标记',
+          icon: 'success'
+        });
+      }
+    },
+    
+    // 检查设备状态
+    checkDeviceStatus() {
+      // 模拟设备检查
+      this.isSimulator = Math.random() > 0.7; // 30%概率模拟器
+      this.isDeveloperOptions = Math.random() > 0.5; // 50%概率开发者选项
+      this.isUsbDebugging = Math.random() > 0.6; // 40%概率USB调试
+      this.isBluetoothEnabled = Math.random() > 0.4; // 60%概率蓝牙开启
+      
+      // 检查IP连接设备数
+      if (this.connectedDevices.length >= 2) {
+        uni.showToast({
+          title: '同一IP最多连接2台设备',
+          icon: 'none'
+        });
+      }
+    },
+    
+    // 加载广告次数
+    loadAdCount() {
+      const today = new Date().toDateString();
+      
+      // 加载激励广告次数
+      const storedRewardedDate = uni.getStorageSync('lastRewardedAdDate');
+      const storedRewardedCount = uni.getStorageSync('todayRewardedAdCount') || 0;
+      
+      if (storedRewardedDate !== today) {
+        this.todayRewardedAdCount = 0;
+        uni.setStorageSync('todayRewardedAdCount', 0);
+        uni.setStorageSync('lastRewardedAdDate', today);
+      } else {
+        this.todayRewardedAdCount = storedRewardedCount;
+        this.lastRewardedAdDate = storedRewardedDate;
+      }
+      
+      // 加载插屏广告次数
+      const storedInterstitialDate = uni.getStorageSync('lastInterstitialAdDate');
+      const storedInterstitialCount = uni.getStorageSync('todayInterstitialAdCount') || 0;
+      
+      if (storedInterstitialDate !== today) {
+        this.todayInterstitialAdCount = 0;
+        uni.setStorageSync('todayInterstitialAdCount', 0);
+        uni.setStorageSync('lastInterstitialAdDate', today);
+      } else {
+        this.todayInterstitialAdCount = storedInterstitialCount;
+        this.lastInterstitialAdDate = storedInterstitialDate;
+      }
+    },
+    
+    // 增加激励广告次数
+    incrementRewardedAdCount() {
+      const today = new Date().toDateString();
+      
+      // 如果日期不是今天，重置计数
+      if (this.lastRewardedAdDate !== today) {
+        this.todayRewardedAdCount = 0;
+        this.lastRewardedAdDate = today;
+      }
+      
+      // 增加计数
+      this.todayRewardedAdCount += 1;
+      
+      // 保存到本地存储
+      uni.setStorageSync('todayRewardedAdCount', this.todayRewardedAdCount);
+      uni.setStorageSync('lastRewardedAdDate', today);
+    },
+    
+    // 增加插屏广告次数
+    incrementInterstitialAdCount() {
+      const today = new Date().toDateString();
+      
+      // 如果日期不是今天，重置计数
+      if (this.lastInterstitialAdDate !== today) {
+        this.todayInterstitialAdCount = 0;
+        this.lastInterstitialAdDate = today;
+      }
+      
+      // 增加计数
+      this.todayInterstitialAdCount += 1;
+      
+      // 保存到本地存储
+      uni.setStorageSync('todayInterstitialAdCount', this.todayInterstitialAdCount);
+      uni.setStorageSync('lastInterstitialAdDate', today);
+    },
+    
+    // 检查激励广告次数限制
+    checkRewardedAdLimit() {
+      if (this.todayRewardedAdCount >= 60) {
+        this.showAdCooldownToastMessage('今日激励广告次数已达上限，请明日再来');
+        return true;
+      }
+      return false;
+    },
+    
+    // 检查插屏广告次数限制
+    checkInterstitialAdLimit() {
+      if (this.todayInterstitialAdCount >= 60) {
+        this.showAdCooldownToastMessage('今日插屏广告次数已达上限，请明日再来');
+        return true;
+      }
+      return false;
+    },
+    
+    // 显示广告冷却提示
+    showAdCooldownToastMessage(message) {
+      this.adCooldownMessage = message;
+      this.showAdCooldownToast = true;
+      setTimeout(() => {
+        this.showAdCooldownToast = false;
+      }, 2000);
+    },
+    
+    // 初始化广告
+    initAds() {
+      // 初始化插屏广告
+      this.initInterstitialAd();
+      
+      // 初始化激励视频广告
+      this.initRewardedVideoAd();
+      
+      // 初始化信息流广告
+      this.initFlowAd();
+      
+      // 初始化draw视频广告
+      this.initDrawVideoAd();
+    },
+    
+    // 新增：信息流广告初始化
+    initFlowAd() {
+      if (typeof uni !== 'undefined' && uni.createFlowAd) {
+        this.flowAd = uni.createFlowAd({
+          adpid: '1741434718' // 信息流广告位ID
+        });
+        
+        if (this.flowAd) {
+          this.flowAd.onLoad(() => {
+            console.log('信息流广告加载成功');
+          });
+          
+          this.flowAd.onError((err) => {
+            console.log('信息流广告加载失败', err);
+          });
+          
+          this.flowAd.load().catch(err => {
+            console.log('信息流广告预加载失败', err);
+          });
+        }
+      }
+    },
+    
+    // 新增：draw视频广告初始化
+    initDrawVideoAd() {
+      if (typeof uni !== 'undefined' && uni.createRewardedVideoAd) {
+        this.drawAd = uni.createRewardedVideoAd({
+          adpid: '1463160135' // draw视频广告位ID
+        });
+        
+        if (this.drawAd) {
+          this.drawAd.onLoad(() => {
+            console.log('draw视频广告加载成功');
+          });
+          
+          this.drawAd.onError((err) => {
+            console.log('draw视频广告加载失败', err);
+          });
+          
+          this.drawAd.onClose((res) => {
+            console.log('draw视频广告关闭', res);
+          });
+          
+          this.drawAd.load().catch(err => {
+            console.log('draw视频广告预加载失败', err);
+          });
+        }
+      }
+    },
+    
+    // 插屏广告初始化
+    initInterstitialAd() {
+      if (typeof uni !== 'undefined' && uni.createInterstitialAd) {
+        this.interstitialAd = uni.createInterstitialAd({
+          adpid: '1956089621'
+        });
+        
+        if (this.interstitialAd) {
+          this.interstitialAd.onLoad(() => {
+            console.log('插屏广告加载成功');
+          });
+          
+          this.interstitialAd.onError((err) => {
+            console.log('插屏广告加载失败', err);
+          });
+          
+          this.interstitialAd.onClose(() => {
+            console.log('插屏广告关闭');
+            this.startInterstitialAdCooldown();
+            this.incrementInterstitialAdCount();
+          });
+          
+          this.interstitialAd.load().catch(err => {
+            console.log('插屏广告预加载失败', err);
+          });
+        }
+      }
+    },
+    
+    // 激励视频广告初始化
+    initRewardedVideoAd() {
+      if (typeof uni !== 'undefined' && uni.createRewardedVideoAd) {
+        this.rewardedAd = uni.createRewardedVideoAd({
+          adpid: '1074936179'
+        });
+        
+        if (this.rewardedAd) {
+          this.rewardedAd.onLoad(() => {
+            console.log('激励视频广告加载成功');
+          });
+          
+          this.rewardedAd.onError((err) => {
+            console.log('激励视频广告加载失败', err);
+          });
+          
+          // 监听广告关闭
+          this.rewardedAd.onClose((res) => {
+            console.log('激励视频广告关闭', res);
+            if (res && res.isEnded) {
+              if (this.currentRewardType === 'gold') {
+                this.addGold(100);
+              } else {
+                uni.showToast({
+                  title: '获得提示：本题正确答案是' + String.fromCharCode(65 + this.currentQuestionData.correctAnswer),
+                  icon: 'success',
+                  duration: 3000
+                });
+              }
+            } else {
+              uni.showToast({
+                title: '未看完广告，无奖励',
+                icon: 'none'
+              });
+            }
+            this.currentRewardType = null;
+            this.startRewardedAdCooldown();
+            this.incrementRewardedAdCount();
+          });
+          
+          this.rewardedAd.load().catch(err => {
+            console.log('激励视频广告预加载失败', err);
+          });
+        }
+      }
+    },
+    
+    // 开始激励广告冷却
+    startRewardedAdCooldown() {
+      this.isRewardedAdCooldown = true;
+      this.rewardedAdCooldown = 180; // 3分钟 = 180秒
+      
+      // 保存冷却状态到本地存储
+      uni.setStorageSync('rewardedAdCooldownEnd', Date.now() + 180000);
+      
+      this.rewardedAdCooldownTimer = setInterval(() => {
+        this.rewardedAdCooldown -= 1;
+        if (this.rewardedAdCooldown <= 0) {
+          this.isRewardedAdCooldown = false;
+          clearInterval(this.rewardedAdCooldownTimer);
+          uni.showToast({
+            title: '激励广告冷却结束',
+            icon: 'success'
+          });
+        }
+      }, 1000);
+    },
+    
+    // 开始插屏广告冷却
+    startInterstitialAdCooldown() {
+      this.isInterstitialAdCooldown = true;
+      this.interstitialAdCooldown = 180; // 3分钟 = 180秒
+      
+      // 保存冷却状态到本地存储
+      uni.setStorageSync('interstitialAdCooldownEnd', Date.now() + 180000);
+      
+      this.interstitialAdCooldownTimer = setInterval(() => {
+        this.interstitialAdCooldown -= 1;
+        if (this.interstitialAdCooldown <= 0) {
+          this.isInterstitialAdCooldown = false;
+          clearInterval(this.interstitialAdCooldownTimer);
+          uni.showToast({
+            title: '插屏广告冷却结束',
+            icon: 'success'
+          });
+        }
+      }, 1000);
+    },
+    
+    // 加载广告冷却状态
+    loadAdCooldown() {
+      // 加载激励广告冷却状态
+      const rewardedCooldownEnd = uni.getStorageSync('rewardedAdCooldownEnd');
+      if (rewardedCooldownEnd) {
+        const remaining = Math.max(0, Math.floor((rewardedCooldownEnd - Date.now()) / 1000));
+        if (remaining > 0) {
+          this.isRewardedAdCooldown = true;
+          this.rewardedAdCooldown = remaining;
+          
+          this.rewardedAdCooldownTimer = setInterval(() => {
+            this.rewardedAdCooldown -= 1;
+            if (this.rewardedAdCooldown <= 0) {
+              this.isRewardedAdCooldown = false;
+              clearInterval(this.rewardedAdCooldownTimer);
+            }
+          }, 1000);
+        }
+      }
+      
+      // 加载插屏广告冷却状态
+      const interstitialCooldownEnd = uni.getStorageSync('interstitialAdCooldownEnd');
+      if (interstitialCooldownEnd) {
+        const remaining = Math.max(0, Math.floor((interstitialCooldownEnd - Date.now()) / 1000));
+        if (remaining > 0) {
+          this.isInterstitialAdCooldown = true;
+          this.interstitialAdCooldown = remaining;
+          
+          this.interstitialAdCooldownTimer = setInterval(() => {
+            this.interstitialAdCooldown -= 1;
+            if (this.interstitialAdCooldown <= 0) {
+              this.isInterstitialAdCooldown = false;
+              clearInterval(this.interstitialAdCooldownTimer);
+            }
+          }, 1000);
+        }
+      }
+    },
+    
+    // 显示插屏广告
+    showInterstitialAd() {
+      // 检查插屏广告限制
+      if (this.checkInterstitialAdLimit()) return;
+      
+      if (this.isInterstitialAdCooldown) {
+        this.showAdCooldownToastMessage(`插屏广告冷却中，请等待${this.interstitialAdCooldown}秒`);
+        return;
+      }
+      
+      if (this.interstitialAd) {
+        this.interstitialAd.show().catch(err => {
+          console.log('插屏广告显示失败', err);
+        });
+      }
+    },
+    
+    // 看广告赚金币
+    watchAdGetGold() {
+      // 检查激励广告限制
+      if (this.checkRewardedAdLimit()) return;
+      
+      if (this.isRewardedAdCooldown) {
+        this.showAdCooldownToastMessage(`激励广告冷却中，请等待${this.rewardedAdCooldown}秒`);
+        return;
+      }
+      
+      this.currentRewardType = 'gold';
+      if (this.rewardedAd) {
+        this.rewardedAd.show().catch(err => {
+          console.log('激励视频广告显示失败', err);
+        });
+      }
+    },
+    
+    // 显示激励视频广告（答题提示）
+    showRewardedVideo() {
+      // 检查激励广告限制
+      if (this.checkRewardedAdLimit()) return;
+      
+      if (this.isRewardedAdCooldown) {
+        this.showAdCooldownToastMessage(`激励广告冷却中，请等待${this.rewardedAdCooldown}秒`);
+        return;
+      }
+      
+      this.currentRewardType = 'tip';
+      if (this.rewardedAd) {
+        this.rewardedAd.show().catch(err => {
+          console.log('激励视频广告显示失败', err);
+        });
+      }
+    },
+    
+    // 增加金币
+    addGold(num) {
+      this.userGold += num; 
+      uni.showToast({
+        title: `+${num}金币到账`,
+        icon: 'success'
+      });
+      uni.setStorageSync('userGold', this.userGold);
+    },
+    
+    // 提现功能
+    withdrawCash() {
+      if (this.userGold < 100000) {
+        uni.showToast({
+          title: '金币不足，需要100,000金币才能提现',
+          icon: 'none'
+        });
+        return;
+      }
+      
+      uni.showModal({
+        title: '提现申请',
+        content: `您当前有${this.userGold}金币，可提现${Math.floor(this.userGold / 10000)}元\n提现到支付宝账户`,
+        success: (res) => {
+          if (res.confirm) {
+            // 模拟提现申请
+            const withdrawAmount = Math.floor(this.userGold / 10000) * 10;
+            this.userGold = this.userGold % 10000;
+            uni.setStorageSync('userGold', this.userGold);
+            
+            uni.showToast({
+              title: '提现申请已提交，24小时内到账',
+              icon: 'success',
+              duration: 3000
+            });
+            
+            // 添加到开发者提现申请列表（模拟）
+            this.withdrawApplications.unshift({
+              id: Date.now(),
+              userId: `USER${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
+              deviceId: this.deviceId,
+              amount: withdrawAmount,
+              alipayAccount: 'user@alipay.com',
+              applyTime: new Date().toLocaleString(),
+              status: 'pending'
+            });
+            
+            this.totalWithdrawApplications = this.withdrawApplications.length;
+          }
+        }
+      });
+    },
+    
+    // 弹窗倒计时
+    startModalCountdown() {
+      this.modalTimer = setInterval(() => {
+        this.modalCountdown -= 1;
+        if (this.modalCountdown <= 0) {
+          this.closeWelcomeModal();
+        }
+      }, 1000);
+    },
+    
+    // 关闭欢迎弹窗
+    closeWelcomeModal() {
+      this.showWelcomeModal = false;
+      if (this.modalTimer) {
+        clearInterval(this.modalTimer);
+      }
+    },
+    
+    // 更新时间显示
+    updateTime() {
+      const now = new Date();
+      this.currentTime = now.toLocaleTimeString('zh-CN', { 
+        hour12: false,
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+    },
+    
+    // 切换主题
+    toggleTheme() {
+      this.isDarkMode = !this.isDarkMode;
+      this.saveToLocalStorage();
+    },
+    
+    // 切换页面
+    switchPage(page) {
+      this.currentPage = page;
+    },
+    
+    // 选择答案选项
+    selectOption(index) {
+      if (!this.showAnswer) {
+        this.selectedOption = index;
+      }
+    },
+    
+    // 提交答案
+    submitAnswer() {
+      if (this.selectedOption === null) return;
+      
+      this.showAnswer = true;
+      this.isAnswerCorrect = this.selectedOption === this.currentQuestionData.correctAnswer;
+      
+      if (this.userAnswers[this.currentQuestion]) {
+        this.userAnswers[this.currentQuestion].userAnswer = this.selectedOption;
+      }
+      
+      this.saveToLocalStorage();
+    },
+    
+    // 下一题
+    nextQuestion() {
+      if (this.currentQuestion < this.questions.length - 1) {
+        this.currentQuestion++;
+        this.selectedOption = null;
+        this.showAnswer = false;
+      } else {
+        uni.showModal({
+          title: '答题完成',
+          content: `正确率: ${this.accuracy.toFixed(1)}%\n用时: ${this.formatTime(this.totalTime)}`,
+          showCancel: false
+        });
+      }
+    },
+    
+    // 重置答题
+    resetQuiz() {
+      uni.showModal({
+        title: '确认',
+        content: '确定要重新开始答题吗？当前进度将丢失。',
+        success: (res) => {
+          if (res.confirm) {
+            this.currentQuestion = 0;
+            this.selectedOption = null;
+            this.showAnswer = false;
+            
+            this.userAnswers.forEach(answer => {
+              if (answer) {
+                answer.userAnswer = undefined;
+              }
+            });
+            
+            this.totalTime = 0;
+            this.saveToLocalStorage();
+          }
+        }
+      });
+    },
+    
+    // 根据难度获取样式类
+    getDifficultyClass(difficulty) {
+      const classes = {
+        '小学': 'easy',
+        '中学': 'medium',
+        '高中': 'hard'
+      };
+      return classes[difficulty] || 'easy';
+    },
+    
+    // 格式化时间显示
+    formatTime(seconds) {
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor((seconds % 3600) / 60);
+      const secs = seconds % 60;
+      
+      if (hours > 0) {
+        return `${hours}小时${minutes}分${secs}秒`;
+      } else if (minutes > 0) {
+        return `${minutes}分${secs}秒`;
+      } else {
+        return `${secs}秒`;
+      }
+    },
+    
+    // 保存到本地存储
+    saveToLocalStorage() {
+      const data = {
+        userAnswers: this.userAnswers,
+        totalTime: this.totalTime,
+        currentQuestion: this.currentQuestion,
+        isDarkMode: this.isDarkMode
+      };
+      try {
+        uni.setStorageSync('dreamSystemData', JSON.stringify(data));
+      } catch (e) {
+        console.error('保存数据失败:', e);
+      }
+    },
+    
+    // 从本地存储加载数据
+    loadFromLocalStorage() {
+      try {
+        const savedData = uni.getStorageSync('dreamSystemData');
+        if (savedData) {
+          const data = JSON.parse(savedData);
+          this.userAnswers = data.userAnswers || this.userAnswers;
+          this.totalTime = data.totalTime || 0;
+          this.currentQuestion = data.currentQuestion || 0;
+          this.isDarkMode = data.isDarkMode || false;
+        }
+      } catch (e) {
+        console.error('加载本地存储数据失败:', e);
+      }
+    }
+  }
+};
+</script>
+
+<style scoped>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.app-container {
+  min-height: 100vh;
+  max-height: 100vh;
+  overflow-y: auto;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  background-color: #f8f9fa;
+  color: #333;
+  transition: all 0.3s ease;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-container.dark-mode {
+  background-color: #1a1a2e;
+  color: #f0f0f0;
+}
+
+/* 头部样式 */
+.header {
+  padding: 0.8rem;
+  background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+  color: white;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  min-height: 70px;
+  display: flex;
+  align-items: center;
+}
+
+.dark-mode .header {
+  background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+}
+
+.header-content {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.header-left {
+  flex: 1;
+}
+
+.header-motto {
+  display: flex;
+  flex-direction: column;
+}
+
+.main-motto {
+  font-size: 1rem;
+  font-weight: bold;
+  margin-bottom: 0.2rem;
+  text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.sub-motto {
+  font-size: 0.8rem;
+  font-style: italic;
+  opacity: 0.9;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+
+.ad-count-display {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.ad-count-item {
+  background-color: rgba(255, 255, 255, 0.2);
+  padding: 0.3rem 0.6rem;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+}
+
+.ad-count-icon {
+  font-size: 0.9rem;
+}
+
+.theme-toggle {
+  padding: 0.3rem 0.6rem;
+  border: none;
+  background-color: rgba(255, 255, 255, 0.2);
+  color: white;
+  border-radius: 15px;
+  cursor: pointer;
+  font-size: 0.75rem;
+  transition: all 0.3s;
+}
+
+.theme-toggle:hover {
+  background-color: rgba(255, 255, 255, 0.3);
+  transform: translateY(-1px);
+}
+
+/* 主内容区域 */
+.main-content {
+  flex: 1;
+  padding: 0.8rem;
+  overflow-y: auto;
+  max-height: calc(100vh - 130px);
+}
+
+/* 答题进度 */
+.quiz-progress {
+  background-color: white;
+  border-radius: 8px;
+  padding: 0.8rem;
+  margin-bottom: 0.8rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.dark-mode .quiz-progress {
+  background-color: #2d3748;
+}
+
+.progress-info {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.6rem;
+  font-weight: 500;
+  font-size: 0.8rem;
+}
+
+.progress-text {
+  color: #495057;
+}
+
+.dark-mode .progress-text {
+  color: #cbd5e0;
+}
+
+.correct-count {
+  color: #4CAF50;
+  font-weight: bold;
+}
+
+.progress-bar {
+  height: 6px;
+  background-color: #e9ecef;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.dark-mode .progress-bar {
+  background-color: #4a5568;
+}
+
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #6a11cb 0%, #2575fc 100%);
+  border-radius: 3px;
+  transition: width 0.5s ease;
+}
+
+/* 题目容器 */
+.question-container {
+  background-color: white;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 0.8rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.dark-mode .question-container {
+  background-color: #2d3748;
+}
+
+.question-header {
+  display: flex;
+  gap: 0.6rem;
+  margin-bottom: 0.8rem;
+}
+
+.difficulty-tag, .category-tag {
+  padding: 0.2rem 0.5rem;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.difficulty-tag.easy {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.dark-mode .difficulty-tag.easy {
+  background-color: #22543d;
+  color: #c6f6d5;
+}
+
+.difficulty-tag.medium {
+  background-color: #fff3cd;
+  color: #856404;
+}
+
+.dark-mode .difficulty-tag.medium {
+  background-color: #744210;
+  color: #fed7aa;
+}
+
+.difficulty-tag.hard {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.dark-mode .difficulty-tag.hard {
+  background-color: #742a2a;
+  color: #fed7d7;
+}
+
+.category-tag {
+  background-color: #e7f3ff;
+  color: #0d6efd;
+}
+
+.dark-mode .category-tag {
+  background-color: #2d3748;
+  color: #90cdf4;
+}
+
+.question-content {
+  margin-bottom: 1rem;
+}
+
+.question-title {
+  font-size: 1rem;
+  line-height: 1.4;
+  color: #212529;
+  margin: 0;
+}
+
+.dark-mode .question-title {
+  color: #f7fafc;
+}
+
+/* 选项区域 - 网格布局 */
+.options-container-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-bottom: 1.2rem;
+}
+
+.options-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.option-item {
+  display: flex;
+  align-items: center;
+  padding: 0.8rem;
+  border-radius: 8px;
+  background-color: #f8f9fa;
+  border: 2px solid #e9ecef;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+  min-height: 60px;
+}
+
+.dark-mode .option-item {
+  background-color: #4a5568;
+  border-color: #718096;
+}
+
+.option-item:hover {
+  border-color: #6a11cb;
+  transform: translateY(-2px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+}
+
+.option-item.selected {
+  border-color: #2575fc;
+  background-color: #e7f3ff;
+}
+
+.dark-mode .option-item.selected {
+  border-color: #4299e1;
+  background-color: #2d3748;
+}
+
+.option-item.correct {
+  border-color: #4CAF50;
+  background-color: #d4edda;
+}
+
+.dark-mode .option-item.correct {
+  border-color: #68d391;
+  background-color: #22543d;
+}
+
+.option-item.wrong {
+  border-color: #f44336;
+  background-color: #f8d7da;
+}
+
+.dark-mode .option-item.wrong {
+  border-color: #fc8181;
+  background-color: #742a2a;
+}
+
+.option-letter {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background-color: #6a11cb;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  margin-right: 0.8rem;
+  flex-shrink: 0;
+  font-size: 0.8rem;
+}
+
+.option-text {
+  flex: 1;
+  font-size: 0.9rem;
+  line-height: 1.3;
+}
+
+.correct-mark {
+  color: #4CAF50;
+  font-size: 1.1rem;
+  font-weight: bold;
+  margin-left: 0.8rem;
+}
+
+/* 答案反馈 */
+.answer-feedback {
+  padding: 0.8rem;
+  border-radius: 8px;
+  margin-bottom: 1.2rem;
+  background-color: #f8f9fa;
+  border-left: 4px solid #2575fc;
+}
+
+.dark-mode .answer-feedback {
+  background-color: #2d3748;
+}
+
+.feedback-content {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.feedback-icon {
+  font-size: 1.3rem;
+  flex-shrink: 0;
+}
+
+.feedback-icon.correct {
+  color: #4CAF50;
+}
+
+.feedback-icon.wrong {
+  color: #f44336;
+}
+
+.feedback-text h3 {
+  margin-bottom: 0.4rem;
+  color: #212529;
+  font-size: 1rem;
+}
+
+.dark-mode .feedback-text h3 {
+  color: #f7fafc;
+}
+
+.explanation {
+  color: #6c757d;
+  line-height: 1.4;
+  font-size: 0.85rem;
+}
+
+.dark-mode .explanation {
+  color: #a0aec0;
+}
+
+/* 操作按钮 - 网格布局 */
+.action-buttons-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+}
+
+.button-row-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.btn {
+  padding: 0.8rem;
+  border: none;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.submit-btn {
+  background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(106, 17, 203, 0.3);
+}
+
+.submit-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(106, 17, 203, 0.4);
+}
+
+.reset-btn {
+  background: linear-gradient(135deg, #FF9800 0%, #FF5722 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(255, 152, 0, 0.3);
+}
+
+.reset-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(255, 152, 0, 0.4);
+}
+
+.next-btn {
+  background: linear-gradient(135deg, #4CAF50 0%, #8BC34A 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(76, 175, 80, 0.3);
+}
+
+.next-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(76, 175, 80, 0.4);
+}
+
+.ad-left {
+  background: linear-gradient(135deg, #FF9800 0%, #FF5722 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(255, 152, 0, 0.3);
+}
+
+.ad-left:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(255, 152, 0, 0.4);
+}
+
+.ad-right {
+  background: linear-gradient(135deg, #9C27B0 0%, #673AB7 100%);
+  color: white;
+  box-shadow: 0 2px 6px rgba(156, 39, 176, 0.3);
+}
+
+.ad-right:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(156, 39, 176, 0.4);
+}
+
+/* 我的页面样式 */
+.profile-page {
+  background-color: white;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 0.8rem;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.dark-mode .profile-page {
+  background-color: #2d3748;
+}
+
+.profile-header {
+  text-align: center;
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.dark-mode .profile-header {
+  border-bottom-color: #4a5568;
+}
+
+.profile-header h2 {
+  font-size: 1.3rem;
+  margin-bottom: 0.4rem;
+  color: #212529;
+}
+
+.dark-mode .profile-header h2 {
+  color: #f7fafc;
+}
+
+.profile-subtitle {
+  color: #6c757d;
+  font-size: 0.9rem;
+}
+
+.dark-mode .profile-subtitle {
+  color: #a0aec0;
+}
+
+/* 设备ID显示 */
+.device-id-box {
+  background-color: #f0f8ff;
+  border-radius: 8px;
+  padding: 0.8rem;
+  margin-bottom: 1.2rem;
+  border-left: 4px solid #2575fc;
+}
+
+.dark-mode .device-id-box {
+  background-color: #2d3748;
+}
+
+.device-id-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+  color: #333;
+  font-size: 0.9rem;
+}
+
+.dark-mode .device-id-header {
+  color: #fff;
+}
+
+.device-icon {
+  font-size: 1rem;
+}
+
+.device-id-content {
+  padding: 0.4rem;
+}
+
+.device-id {
+  font-family: monospace;
+  font-size: 0.9rem;
+  background-color: #e9ecef;
+  padding: 0.4rem 0.8rem;
+  border-radius: 6px;
+  margin-bottom: 0.4rem;
+  word-break: break-all;
+  color: #333;
+}
+
+.dark-mode .device-id {
+  background-color: #4a5568;
+  color: #f7fafc;
+}
+
+.device-id-tip {
+  font-size: 0.75rem;
+  color: #666;
+  text-align: center;
+}
+
+.dark-mode .device-id-tip {
+  color: #a0aec0;
+}
+
+/* 金币显示区域 */
+.gold-box {
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+  border-radius: 12px;
+  padding: 1.2rem;
+  margin-bottom: 1.2rem;
+  box-shadow: 0 4px 10px rgba(255, 215, 0, 0.3);
+}
+
+.dark-mode .gold-box {
+  background: linear-gradient(135deg, #805b10 0%, #5a3e08 100%);
+}
+
+.gold-display {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1.2rem;
+}
+
+.gold-icon {
+  font-size: 2.5rem;
+  filter: drop-shadow(2px 2px 4px rgba(0, 0, 0, 0.2));
+}
+
+.gold-info {
+  flex: 1;
+}
+
+.gold-amount {
+  font-size: 1.4rem;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 0.4rem;
+}
+
+.dark-mode .gold-amount {
+  color: #fff;
+}
+
+.convert-tip {
+  color: #666;
+  font-size: 0.85rem;
+  background-color: rgba(255, 255, 255, 0.8);
+  padding: 0.3rem 0.6rem;
+  border-radius: 12px;
+  display: inline-block;
+}
+
+.dark-mode .convert-tip {
+  color: #ccc;
+  background-color: rgba(0, 0, 0, 0.3);
+}
+
+/* 设备状态 */
+.device-status {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  padding: 0.8rem;
+  margin-bottom: 1.2rem;
+  border-left: 4px solid #2575fc;
+}
+
+.dark-mode .device-status {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.status-header {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+  color: #333;
+  font-size: 0.9rem;
+}
+
+.dark-mode .status-header {
+  color: #fff;
+}
+
+.status-icon {
+  font-size: 1rem;
+}
+
+.status-info {
+  font-size: 0.8rem;
+  color: #666;
+  line-height: 1.5;
+}
+
+.dark-mode .status-info {
+  color: #ccc;
+}
+
+.status-tip {
+  color: #ff9800;
+  font-weight: 500;
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+}
+
+/* 广告统计 */
+.ad-stats {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  padding: 0.8rem;
+  margin-bottom: 1.2rem;
+  border-left: 4px solid #9C27B0;
+}
+
+.dark-mode .ad-stats {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.ad-stat-item {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.ad-stat-item:last-child {
+  margin-bottom: 0;
+}
+
+.ad-stat-label {
+  color: #333;
+  font-weight: 500;
+}
+
+.dark-mode .ad-stat-label {
+  color: #fff;
+}
+
+.ad-stat-value {
+  color: #9C27B0;
+  font-weight: bold;
+}
+
+/* 金币操作按钮 */
+.gold-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.8rem;
+  margin-bottom: 1.2rem;
+}
+
+.gold-btn {
+  background: linear-gradient(135deg, #FF9800 0%, #FF5722 100%);
+  color: white;
+  box-shadow: 0 4px 10px rgba(255, 152, 0, 0.4);
+  padding: 0.8rem;
+  font-size: 1rem;
+  border-radius: 6px;
+}
+
+.gold-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(255, 152, 0, 0.5);
+}
+
+.withdraw-btn {
+  background: linear-gradient(135deg, #4CAF50 0%, #2E7D32 100%);
+  color: white;
+  box-shadow: 0 4px 10px rgba(76, 175, 80, 0.3);
+  padding: 0.8rem;
+  font-size: 1rem;
+  border-radius: 6px;
+}
+
+.withdraw-btn:disabled {
+  background: linear-gradient(135deg, #9E9E9E 0%, #757575 100%);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.withdraw-btn:not(:disabled):hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(76, 175, 80, 0.4);
+}
+
+/* 开发者入口 */
+.developer-section {
+  margin-bottom: 1.2rem;
+}
+
+.developer-btn {
+  background: linear-gradient(135deg, #673AB7 0%, #9C27B0 100%);
+  color: white;
+  box-shadow: 0 4px 10px rgba(103, 58, 183, 0.3);
+  padding: 0.8rem;
+  font-size: 1rem;
+  border-radius: 6px;
+  width: 100%;
+}
+
+.developer-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 14px rgba(103, 58, 183, 0.4);
+}
+
+/* 提现说明 */
+.withdraw-notice {
+  background-color: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  padding: 1rem;
+  border-left: 4px solid #4CAF50;
+}
+
+.dark-mode .withdraw-notice {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.withdraw-notice h3 {
+  color: #333;
+  margin-bottom: 0.8rem;
+  font-size: 1.1rem;
+}
+
+.dark-mode .withdraw-notice h3 {
+  color: #fff;
+}
+
+.withdraw-notice ul {
+  list-style-type: none;
+  padding-left: 0;
+}
+
+.withdraw-notice li {
+  padding: 0.4rem 0;
+  color: #666;
+  font-size: 0.85rem;
+  position: relative;
+  padding-left: 1.3rem;
+  line-height: 1.4;
+}
+
+.withdraw-notice li:before {
+  content: "•";
+  color: #4CAF50;
+  font-size: 1.1rem;
+  position: absolute;
+  left: 0.5rem;
+  top: 0.3rem;
+}
+
+.dark-mode .withdraw-notice li {
+  color: #ccc;
+}
+
+/* 开发者弹窗 */
+.developer-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1002;
+  animation: fadeIn 0.3s ease;
+}
+
+.password-input {
+  margin: 1.2rem 0;
+}
+
+.password-field {
+  width: 100%;
+  padding: 0.8rem;
+  border: 2px solid #e9ecef;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  transition: border-color 0.3s;
+}
+
+.password-field:focus {
+  outline: none;
+  border-color: #6a11cb;
+}
+
+.modal-actions {
+  display: flex;
+  gap: 0.8rem;
+  margin-top: 1.2rem;
+}
+
+.modal-btn {
+  flex: 1;
+  padding: 0.6rem;
+  font-size: 0.9rem;
+}
+
+.modal-btn.cancel {
+  background-color: #f0f0f0;
+  color: #333;
+}
+
+.modal-btn.confirm {
+  background: linear-gradient(135deg, #6a11cb 0%, #2575fc 100%);
+  color: white;
+}
+
+/* 开发者面板 */
+.developer-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: #f8f9fa;
+  z-index: 1003;
+  overflow-y: auto;
+  padding: 0.8rem;
+  animation: slideIn 0.3s ease;
+}
+
+.dark-mode .developer-panel {
+  background-color: #1a1a2e;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+.panel-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1.2rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2px solid #e9ecef;
+}
+
+.dark-mode .panel-header {
+  border-bottom-color: #4a5568;
+}
+
+.panel-header h2 {
+  font-size: 1.3rem;
+  color: #333;
+}
+
+.dark-mode .panel-header h2 {
+  color: #f7fafc;
+}
+
+.close-btn {
+  background: linear-gradient(135deg, #FF9800 0%, #FF5722 100%);
+  color: white;
+  padding: 0.5rem 1rem;
+  border-radius: 6px;
+  font-size: 0.9rem;
+}
+
+.panel-content {
+  padding-bottom: 1.5rem;
+}
+
+.withdraw-list, .stats-section, .user-list {
+  background-color: white;
+  border-radius: 8px;
+  padding: 1rem;
+  margin-bottom: 1.2rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+.dark-mode .withdraw-list,
+.dark-mode .stats-section,
+.dark-mode .user-list {
+  background-color: #2d3748;
+}
+
+.withdraw-list h3, .stats-section h3, .user-list h3 {
+  margin-bottom: 0.8rem;
+  color: #333;
+  font-size: 1.1rem;
+}
+
+.dark-mode .withdraw-list h3,
+.dark-mode .stats-section h3,
+.dark-mode .user-list h3 {
+  color: #f7fafc;
+}
+
+.list-container {
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.withdraw-item, .user-item {
+  padding: 0.8rem;
+  border: 1px solid #e9ecef;
+  border-radius: 6px;
+  margin-bottom: 0.8rem;
+}
+
+.dark-mode .withdraw-item,
+.dark-mode .user-item {
+  border-color: #4a5568;
+}
+
+.application-info, .user-info {
+  margin-bottom: 0.8rem;
+}
+
+.user-id, .device-id, .amount, .alipay-account, .apply-time, .status,
+.user-gold, .user-ad-count, .user-withdraw {
+  margin-bottom: 0.2rem;
+  font-size: 0.8rem;
+}
+
+.status.pending {
+  color: #FF9800;
+  font-weight: 600;
+}
+
+.status.processing {
+  color: #2196F3;
+  font-weight: 600;
+}
+
+.status.completed {
+  color: #4CAF50;
+  font-weight: 600;
+}
+
+.status.rejected {
+  color: #F44336;
+  font-weight: 600;
+}
+
+.application-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.action-btn {
+  padding: 0.4rem 0.8rem;
+  font-size: 0.8rem;
+  border-radius: 4px;
+}
+
+.action-btn.approve {
+  background-color: #4CAF50;
+  color: white;
+}
+
+.action-btn.reject {
+  background-color: #F44336;
+  color: white;
+}
+
+.action-btn.complete {
+  background-color: #2196F3;
+  color: white;
+}
+
+/* 统计数据 */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.8rem;
+}
+
+.stat-item {
+  background-color: #f0f8ff;
+  border-radius: 6px;
+  padding: 0.8rem;
+  text-align: center;
+}
+
+.dark-mode .stat-item {
+  background-color: #2d3748;
+}
+
+.stat-label {
+  font-size: 0.8rem;
+  color: #666;
+  margin-bottom: 0.4rem;
+}
+
+.dark-mode .stat-label {
+  color: #a0aec0;
+}
+
+.stat-value {
+  font-size: 1.2rem;
+  font-weight: bold;
+  color: #333;
+}
+
+.dark-mode .stat-value {
+  color: #f7fafc;
+}
+
+/* 底部切换按钮 */
+.bottom-tabs {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  background-color: white;
+  border-top: 1px solid #e9ecef;
+  z-index: 100;
+  height: 55px;
+  padding: 0 10px;
+  gap: 2px;
+}
+
+.dark-mode .bottom-tabs {
+  background-color: #2d3748;
+  border-top-color: #4a5568;
+}
+
+.bottom-tab-button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  font-size: 0.9rem;
+  color: #6c757d;
+  cursor: pointer;
+  transition: all 0.3s;
+  padding: 0.6rem;
+  margin: 0;
+  font-weight: 500;
+}
+
+.dark-mode .bottom-tab-button {
+  color: #a0aec0;
+}
+
+.bottom-tab-button.active {
+  color: #6a11cb;
+  font-weight: 600;
+  background-color: rgba(106, 17, 203, 0.1);
+}
+
+.dark-mode .bottom-tab-button.active {
+  color: #90cdf4;
+  background-color: rgba(144, 205, 244, 0.1);
+}
+
+/* 广告冷却提示 */
+.ad-cooldown-toast {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 1rem 1.5rem;
+  border-radius: 8px;
+  z-index: 1001;
+  animation: fadeInOut 2s ease;
+  font-size: 0.9rem;
+  text-align: center;
+  max-width: 80%;
+}
+
+@keyframes fadeInOut {
+  0% { opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 欢迎弹窗 */
+.welcome-modal {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.8);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal-content {
+  background-color: white;
+  border-radius: 12px;
+  padding: 1.2rem;
+  max-width: 90%;
+  width: 350px;
+  text-align: center;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+  animation: slideUp 0.5s ease;
+}
+
+.dark-mode .modal-content {
+  background-color: #2d3748;
+  color: #f7fafc;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(50px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-title {
+  font-size: 1.2rem;
+  margin-bottom: 0.8rem;
+  color: #6a11cb;
+}
+
+.dark-mode .modal-title {
+  color: #90cdf4;
+}
+
+.modal-text {
+  margin-bottom: 0.6rem;
+  line-height: 1.4;
+  color: #495057;
+  font-size: 0.9rem;
+}
+
+.dark-mode .modal-text {
+  color: #cbd5e0;
+}
+
+.modal-timer {
+  margin-top: 0.8rem;
+  font-size: 0.8rem;
+  color: #6c757d;
+  font-weight: 500;
+}
+
+.dark-mode .modal-timer {
+  color: #a0aec0;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .header {
+    padding: 0.6rem;
+    min-height: 60px;
+  }
+  
+  .main-motto {
+    font-size: 0.9rem;
+  }
+  
+  .sub-motto {
+    font-size: 0.75rem;
+  }
+  
+  .header-right {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.4rem;
+  }
+  
+  .ad-count-item {
+    font-size: 0.7rem;
+    padding: 0.2rem 0.4rem;
+  }
+  
+  .ad-count-icon {
+    font-size: 0.8rem;
+  }
+  
+  .theme-toggle {
+    padding: 0.2rem 0.5rem;
+    font-size: 0.7rem;
+  }
+  
+  .main-content {
+    padding: 0.6rem;
+    max-height: calc(100vh - 115px);
+  }
+  
+  .question-title {
+    font-size: 0.95rem;
+  }
+  
+  .option-item {
+    padding: 0.6rem;
+    min-height: 55px;
+  }
+  
+  .options-row {
+    gap: 0.6rem;
+  }
+  
+  .option-letter {
+    width: 24px;
+    height: 24px;
+    font-size: 0.75rem;
+    margin-right: 0.6rem;
+  }
+  
+  .option-text {
+    font-size: 0.85rem;
+  }
+  
+  .button-row-grid {
+    gap: 0.6rem;
+  }
+  
+  .btn {
+    padding: 0.6rem;
+    font-size: 0.85rem;
+    min-height: 40px;
+  }
+  
+  .gold-display {
+    flex-direction: column;
+    text-align: center;
+  }
+  
+  .gold-icon {
+    font-size: 2rem;
+  }
+  
+  .gold-amount {
+    font-size: 1.2rem;
+  }
+  
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .application-actions {
+    flex-direction: column;
+  }
+  
+  .action-btn {
+    width: 100%;
+  }
+  
+  .bottom-tabs {
+    height: 50px;
+  }
+  
+  .bottom-tab-button {
+    font-size: 0.85rem;
+    padding: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .header-content {
+    flex-direction: column;
+    gap: 0.4rem;
+    align-items: flex-start;
+  }
+  
+  .header-right {
+    flex-direction: row;
+    align-self: flex-end;
+    margin-top: -1.5rem;
+  }
+  
+  .main-motto {
+    font-size: 0.85rem;
+  }
+  
+  .sub-motto {
+    font-size: 0.7rem;
+  }
+  
+  .options-row {
+    grid-template-columns: 1fr;
+  }
+  
+  .button-row-grid {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+  
+  .full-width {
+    grid-column: 1;
+  }
+  
+  .modal-content {
+    padding: 1rem;
+    width: 95%;
+  }
+  
+  .modal-title {
+    font-size: 1.1rem;
+  }
+}
+</style>
